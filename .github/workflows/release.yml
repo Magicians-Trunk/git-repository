@@ -1,0 +1,41 @@
+name: Release
+
+# The copy out of a release pushes its tag, such as scriv-tools-v0.1.0, and this workflow stages
+# that version on npm. npm holds a staged version until the owner approves it on npmjs.com. npm
+# trusted publishing gives the job a short-lived token through OIDC, so the repository holds no npm
+# token.
+on:
+  push:
+    tags: ['*-v*']
+
+permissions: {}
+
+jobs:
+  publish:
+    name: Publish to npm
+    runs-on: ubuntu-latest
+    # Only release tags reach this environment, and npm's trusted publisher names it.
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
+        with:
+          node-version-file: .node-version
+      - name: Check the tag against the version
+        env:
+          TAG: ${{ github.ref_name }}
+          PROJECT: ${{ github.event.repository.name }}
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if [ "$TAG" != "$PROJECT-v$version" ]; then
+            echo "The tag $TAG is not $PROJECT-v$version, the version in package.json." >&2
+            exit 1
+          fi
+      # The package's prepack builds it. A tag's checkout is on no branch, so the stage skips
+      # pnpm's branch check.
+      - run: vp pm stage publish --access public -- --no-git-checks

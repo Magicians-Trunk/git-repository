@@ -1,0 +1,8 @@
+{
+  // The live check, which no test runs, and the config that runs it.
+  "entry": ["live/*.live.ts", "vitest.live.config.ts"],
+  "rules": {
+    // In The Trunk, the catalog is the root's. A copy out writes each version in its place.
+    "catalogReferences": "off",
+  },
+}

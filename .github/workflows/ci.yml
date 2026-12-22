@@ -1,0 +1,79 @@
+name: CI
+
+# A draft pull request gets the quick checks only: the lint stage, the typecheck and the secret
+# scan. The lint stage runs the format check, the lint, the slop check and knip. The full run adds
+# the tests and the build. It starts when the pull request's author, or a maintainer, marks it ready
+# for review. It runs again on each push while the pull request stays ready. It also runs on each
+# push to main, and on each change in main's merge queue. The queue's run checks its own commit:
+# the queue's base commit with the change on top. No label or button starts the full run. Only the
+# draft state decides.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+  push:
+    branches: [main]
+  merge_group:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: ${{ matrix.stage }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        stage: ${{ fromJSON(github.event.pull_request.draft && '["lint","typecheck"]' || '["lint","typecheck","test","build"]') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The steps after the checkout run the pull request's code, so the token stays out of
+          # the git config.
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
+        with:
+          node-version-file: .node-version
+          cache: true
+      - name: Format check
+        if: matrix.stage == 'lint'
+        run: vp fmt --check
+      - run: vp run ${{ matrix.stage }}
+      - name: Slop check
+        if: matrix.stage == 'lint'
+        run: vp run slop:check
+      # Fails on a dependency that nothing uses.
+      - name: knip
+        if: matrix.stage == 'lint'
+        run: vp run knip
+
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: gitleaks (full history)
+        run: >-
+          docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+          git /repo --redact --verbose --exit-code 1
+
+  # The one status that main's merge queue waits on. It passes only when every job above passed.
+  check:
+    name: Check
+    needs: [checks, secrets]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every check passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Results: $RESULTS"
+          for result in $RESULTS; do [ "$result" = success ] || exit 1; done

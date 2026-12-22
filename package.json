@@ -1,0 +1,140 @@
+{
+  "name": "@magicians/git-repository",
+  "version": "0.1.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Magicians-Trunk/git-repository.git"
+  },
+  "license": "Apache-2.0",
+  "packageManager": "pnpm@11.13.1",
+  "type": "module",
+  "description": "The git repository a folder is in, linked worktrees included, opened for isomorphic-git, with git's config, revisions, excludes, signing and short ids.",
+  "exports": {
+    ".": {
+      "types": "./dist/repository.d.ts",
+      "default": "./dist/repository.js"
+    },
+    "./revision": {
+      "types": "./dist/revision.d.ts",
+      "default": "./dist/revision.js"
+    },
+    "./staged": {
+      "types": "./dist/staged.d.ts",
+      "default": "./dist/staged.js"
+    },
+    "./identity": {
+      "types": "./dist/identity.d.ts",
+      "default": "./dist/identity.js"
+    },
+    "./config": {
+      "types": "./dist/config.d.ts",
+      "default": "./dist/config.js"
+    },
+    "./environment": {
+      "types": "./dist/environment.d.ts",
+      "default": "./dist/environment.js"
+    },
+    "./excludes": {
+      "types": "./dist/excludes.d.ts",
+      "default": "./dist/excludes.js"
+    },
+    "./program": {
+      "types": "./dist/program.d.ts",
+      "default": "./dist/program.js"
+    },
+    "./short-id": {
+      "types": "./dist/short-id.d.ts",
+      "default": "./dist/short-id.js"
+    },
+    "./signing": {
+      "types": "./dist/signing.d.ts",
+      "default": "./dist/signing.js"
+    },
+    "./worktree-status": {
+      "types": "./dist/worktree-status.d.ts",
+      "default": "./dist/worktree-status.js"
+    }
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/repository.d.ts",
+        "default": "./dist/repository.js"
+      },
+      "./revision": {
+        "types": "./dist/revision.d.ts",
+        "default": "./dist/revision.js"
+      },
+      "./staged": {
+        "types": "./dist/staged.d.ts",
+        "default": "./dist/staged.js"
+      },
+      "./identity": {
+        "types": "./dist/identity.d.ts",
+        "default": "./dist/identity.js"
+      },
+      "./config": {
+        "types": "./dist/config.d.ts",
+        "default": "./dist/config.js"
+      },
+      "./environment": {
+        "types": "./dist/environment.d.ts",
+        "default": "./dist/environment.js"
+      },
+      "./excludes": {
+        "types": "./dist/excludes.d.ts",
+        "default": "./dist/excludes.js"
+      },
+      "./program": {
+        "types": "./dist/program.d.ts",
+        "default": "./dist/program.js"
+      },
+      "./short-id": {
+        "types": "./dist/short-id.d.ts",
+        "default": "./dist/short-id.js"
+      },
+      "./signing": {
+        "types": "./dist/signing.d.ts",
+        "default": "./dist/signing.js"
+      },
+      "./worktree-status": {
+        "types": "./dist/worktree-status.d.ts",
+        "default": "./dist/worktree-status.js"
+      }
+    }
+  },
+  "scripts": {
+    "docs:reference": "typedoc",
+    "format": "vp fmt",
+    "prepack": "vp run build",
+    "slop:check": "aislop ci",
+    "knip": "knip --tsConfig tsconfig.build.json",
+    "live:check": "vp test run --config vitest.live.config.ts"
+  },
+  "dependencies": {
+    "@magicians/filesystem": "^0.2.0",
+    "ignore": "^7.0.14",
+    "isomorphic-git": "^1.44.19",
+    "picomatch": "^4.0.7"
+  },
+  "devDependencies": {
+    "@magicians/config": "0.1.0",
+    "@magicians/test-utils": "0.1.0",
+    "@types/node": "24.19.1",
+    "@types/picomatch": "4.0.3",
+    "@vitest/coverage-v8": "5.1.2",
+    "aislop": "0.24.0",
+    "knip": "6.53.0",
+    "memfs": "=4.80.1",
+    "typedoc": "0.28.20",
+    "typedoc-plugin-markdown": "4.14.1",
+    "typescript": "6.0.3",
+    "vite-plus": "1.11.0",
+    "vitest": "5.1.2"
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "$schema": "https://typedoc.org/schema.json",
+  "name": "@magicians/git-repository reference",
+  // Each export of the package.
+  "entryPoints": [
+    "src/repository.ts",
+    "src/revision.ts",
+    "src/config.ts",
+    "src/excludes.ts",
+    "src/worktree-status.ts",
+    "src/staged.ts",
+    "src/short-id.ts",
+    "src/identity.ts",
+    "src/signing.ts",
+    "src/environment.ts",
+    "src/program.ts"
+  ],
+  "tsconfig": "tsconfig.build.json",
+  "plugin": ["typedoc-plugin-markdown"],
+  "out": "docs/reference/api",
+  "readme": "none",
+  "excludePrivate": true,
+  "excludeInternal": true,
+  "validation": { "notExported": true, "invalidLink": true, "notDocumented": true },
+  "requiredToBeDocumented": [
+    "Enum",
+    "EnumMember",
+    "Variable",
+    "Function",
+    "Class",
+    "Interface",
+    "Property",
+    "Method",
+    "Accessor",
+    "TypeAlias"
+  ],
+  "treatValidationWarningsAsErrors": true
+}
