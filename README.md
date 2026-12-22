@@ -31,7 +31,7 @@ This page uses these terms:
 
 Each part is an export of the package. The [reference](https://magicianstrunk.org/git-repository/reference/api) gives each export, from its TSDoc.
 
-* `@magicians/git-repository` - `openRepository`, which opens the repository a folder is in, or gives none outside one. `at` gives what each isomorphic-git call takes to find the repository. `worktreeTop` gives the top of the worktree a folder is in. In a linked worktree, the repository's file system takes each shared path to the shared git folder, as git does.
+* `@magicians/git-repository` - `openRepository`, which opens the repository a folder is in, or gives none outside one. `at` gives what each isomorphic-git call takes to find the repository. `worktreeTop` gives the top of the worktree a folder is in. A repository goes through the disk, or through the file system that a caller gives. `FsCalls` is the type of its calls, which are the calls of `@magicians/filesystem`. In a linked worktree, the repository's file system takes each shared path to the shared git folder, as git does.
 * `@magicians/git-repository/revision` - `commitOf`, the commit that a revision names. It throws where the revision names none.
 * `@magicians/git-repository/config` - `readConfig`, a repository's whole config, as git reads it. Its `get`, `isOn` and `path` read one key. Writes go to the repository's own file, through isomorphic-git.
 * `@magicians/git-repository/excludes` - `isExcluded`, whether git leaves a file out of a worktree. `entryExclusions` gives the same check for each entry of a walk, and reads each rules file once.
