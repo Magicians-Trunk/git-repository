@@ -10,7 +10,7 @@ import ignore from 'ignore';
 import type { Ignore } from 'ignore';
 import { xdgConfigHome } from './config.ts';
 import type { GitConfig } from './config.ts';
-import type { Repository } from './repository.ts';
+import type { FsCalls, Repository } from './repository.ts';
 
 /**
  * The person's own excludes file, as git finds it: `core.excludesFile`, or else `git/ignore` in
@@ -29,28 +29,33 @@ const GITIGNORE = '.gitignore';
  */
 export type ExcludedEntry = (filepath: string, folder: boolean) => Promise<boolean>;
 
+/** The rules of the file `file`, or none where it is not there. `read` keeps each file's rules. */
+function rulesIn(calls: FsCalls, read: Map<string, Promise<Ignore>>, file: string) {
+  const known = read.get(file);
+  if (known !== undefined) {
+    return known;
+  }
+  const rules = calls
+    .readFile(file, 'utf8')
+    .catch(() => '')
+    .then((text) => ignore().add(text));
+  read.set(file, rules);
+  return rules;
+}
+
+/** The path that a rule tests, by its names: one of a folder ends in `/`. */
+const asTested = (names: readonly string[], folder: boolean) =>
+  `${names.join('/')}${folder ? '/' : ''}`;
+
 /**
  * The check of whether git leaves out an entry of `repository`'s worktree. It reads each rules
  * file once, the first time a path needs it.
  */
 export function entryExclusions(repository: Repository, config: GitConfig): ExcludedEntry {
   const read = new Map<string, Promise<Ignore>>();
-  const rulesIn = (file: string) => {
-    const known = read.get(file);
-    if (known !== undefined) {
-      return known;
-    }
-    const rules = repository.fs.promises
-      .readFile(file, 'utf8')
-      .catch(() => '')
-      .then((text: string) => ignore().add(text));
-    read.set(file, rules);
-    return rules;
-  };
   const outer = [excludesFile(config), join(repository.gitdir, 'info', 'exclude')];
   return async (filepath, folder) => {
     const names = filepath.split('/');
-    const asTested = (from: number) => `${names.slice(from).join('/')}${folder ? '/' : ''}`;
     const levels = [
       ...outer.map((file) => ({ file, from: 0 })),
       ...names.map((_, from) => ({
@@ -60,7 +65,9 @@ export function entryExclusions(repository: Repository, config: GitConfig): Excl
     ];
     let excluded = false;
     for (const { file, from } of levels) {
-      const { ignored, unignored } = (await rulesIn(file)).test(asTested(from));
+      const { ignored, unignored } = (await rulesIn(repository.fs.promises, read, file)).test(
+        asTested(names.slice(from), folder),
+      );
       if (ignored) {
         excluded = true;
       } else if (unignored) {
