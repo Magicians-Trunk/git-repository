@@ -42,9 +42,9 @@ function coarseClock(indexLater = false): { calls: FsCalls; read: string[] } {
     return Object.assign(stats, { mtimeMs: tick, ctimeMs: tick });
   };
   const readFile = new Proxy(disk.readFile.bind(disk), {
-    apply: (readWhole, _, [path, options]) => {
+    apply: (readWhole, _, [path, ...rest]: [string, ...unknown[]]) => {
       read.push(path);
-      return readWhole(path, options);
+      return Reflect.apply(readWhole, disk, [path, ...rest]);
     },
   });
   return { calls: { ...disk, lstat, readFile }, read };

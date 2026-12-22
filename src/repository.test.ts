@@ -105,12 +105,12 @@ describe('openRepository', () => {
     const counted = {
       ...disk,
       readFile: new Proxy(disk.readFile.bind(disk), {
-        apply: (readFile, _, [path, options]) => {
+        apply: (readFile, _, [path, ...rest]: [path?: string, ...rest: unknown[]]) => {
           // isomorphic-git calls it with no path once, to see that it gives a promise.
           if (path?.endsWith('.pack')) {
             packReads.push(path);
           }
-          return readFile(path, options);
+          return Reflect.apply(readFile, disk, [path, ...rest]);
         },
       }),
     };
@@ -183,33 +183,21 @@ describe('isShared', () => {
 });
 
 describe('worktreeFs', () => {
-  it('makes a link at the shared place, and keeps the calls the system lacks out', async () => {
+  it('makes and reads a link, and sets a mode, at the shared place', async () => {
     const own = memory.folder();
     const common = memory.folder();
     memory.mkdir(join(own, 'refs'));
     memory.mkdir(join(common, 'refs'));
     const linked = worktreeFs(disk, own, common).promises;
-    await linked.symlink!('to', join(own, 'refs', 'link'));
-    expect(await linked.readlink!(join(own, 'refs', 'link'))).toBe('to');
+    await linked.symlink('to', join(own, 'refs', 'link'));
+    expect(await linked.readlink(join(own, 'refs', 'link'))).toBe('to');
     expect(memory.names(join(common, 'refs'))).toEqual(['link']);
     await expect(Reflect.apply(linked.readFile, undefined, [])).rejects.toThrow(
       'must be of type string',
     );
     memory.write(join(common, 'refs', 'run'), '');
-    await linked.chmod!(join(own, 'refs', 'run'), 0o755);
+    await linked.chmod(join(own, 'refs', 'run'), 0o755);
     expect((await memory.calls.stat(join(common, 'refs', 'run'))).mode).toBe(0o100755);
-    const fewer = { ...disk, readlink: undefined, symlink: undefined, chmod: undefined };
-    expect(Object.keys(worktreeFs(fewer, own, common).promises).toSorted()).toEqual([
-      'lstat',
-      'mkdir',
-      'readFile',
-      'readdir',
-      'realpath',
-      'rmdir',
-      'stat',
-      'unlink',
-      'writeFile',
-    ]);
   });
 });
 
@@ -232,9 +220,13 @@ describe("the file layer's file systems", () => {
 });
 
 describe('FsCalls', () => {
-  it('types each call as the file layer does, and lets a file system lack the calls on links and modes', () => {
-    expectTypeOf<Required<FsCalls>>().toEqualTypeOf<Pick<FileCalls, keyof FsCalls>>();
-    expectTypeOf<Omit<FileCalls, 'readlink' | 'symlink' | 'chmod'>>().toExtend<FsCalls>();
+  it('types each call as the file layer does', () => {
+    expectTypeOf<FsCalls>().toEqualTypeOf<Pick<FileCalls, keyof FsCalls>>();
+  });
+
+  it('refuses a file system without readlink', () => {
+    expectTypeOf<Omit<FileCalls, 'readlink'>>().not.toExtend<FsCalls>();
+    expectTypeOf<Omit<FileCalls, 'readlink'> & { readlink: undefined }>().not.toExtend<FsCalls>();
   });
 
   it('takes no call of another shape', () => {

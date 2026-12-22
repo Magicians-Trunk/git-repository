@@ -35,8 +35,7 @@ export interface Repository {
 /**
  * The calls of `node:fs/promises` that isomorphic-git makes, and `realpath`, with which the search
  * for a repository finds each folder's real place, as git does. Each has the type that
- * `@magicians/filesystem` gives it, since isomorphic-git types each one as any function. A file
- * system can lack `readlink`, `symlink` and `chmod`.
+ * `@magicians/filesystem` gives it, since isomorphic-git types each one as any function.
  */
 export type FsCalls = Pick<
   FileCalls,
@@ -49,8 +48,10 @@ export type FsCalls = Pick<
   | 'stat'
   | 'lstat'
   | 'realpath'
-> &
-  Partial<Pick<FileCalls, 'readlink' | 'symlink' | 'chmod'>>;
+  | 'readlink'
+  | 'symlink'
+  | 'chmod'
+>;
 
 /** A file system as isomorphic-git takes it, with `realpath` too. */
 export interface RepositoryFs {
@@ -129,7 +130,7 @@ const onPlaced = <Call extends PathCall>(
   call: Call,
 ): Call =>
   new Proxy(call, {
-    apply: async (target, _, [path, ...rest]) =>
+    apply: async (target, _, [path, ...rest]: [string, ...unknown[]]) =>
       Reflect.apply(target, calls, [place(path), ...rest]),
   });
 
@@ -139,7 +140,6 @@ const onPlaced = <Call extends PathCall>(
  */
 export function worktreeFs(calls: FsCalls, gitdir: string, common: string): RepositoryFs {
   const place = (path: string) => placed(gitdir, common, path);
-  const { readlink: readLink, symlink: makeLink, chmod: setMode } = calls;
   return {
     promises: {
       readFile: onPlaced(calls, place, calls.readFile),
@@ -152,12 +152,10 @@ export function worktreeFs(calls: FsCalls, gitdir: string, common: string): Repo
       stat: onPlaced(calls, place, calls.stat),
       lstat: onPlaced(calls, place, calls.lstat),
       realpath: onPlaced(calls, place, calls.realpath),
-      ...(readLink && { readlink: onPlaced(calls, place, readLink) }),
-      ...(setMode && { chmod: onPlaced(calls, place, setMode) }),
+      readlink: onPlaced(calls, place, calls.readlink),
+      chmod: onPlaced(calls, place, calls.chmod),
       // A link names where it leads first, and its own path second.
-      ...(makeLink && {
-        symlink: async (to: string, path: string) => makeLink.call(calls, to, place(path)),
-      }),
+      symlink: async (to, path) => calls.symlink(to, place(path)),
     },
   };
 }

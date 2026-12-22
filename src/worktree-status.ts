@@ -65,9 +65,9 @@ const withOwn = <Own extends OwnCalls>(
   stat: calls.stat.bind(calls),
   lstat: calls.lstat.bind(calls),
   realpath: calls.realpath.bind(calls),
-  readlink: calls.readlink?.bind(calls),
-  symlink: calls.symlink?.bind(calls),
-  chmod: calls.chmod?.bind(calls),
+  readlink: calls.readlink.bind(calls),
+  symlink: calls.symlink.bind(calls),
+  chmod: calls.chmod.bind(calls),
   ...own,
 });
 

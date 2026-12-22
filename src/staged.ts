@@ -8,11 +8,11 @@ import type { Repository } from './repository.ts';
  * What the walk to `inside` takes from the index at `filepath`: the id of `entry` there, nothing in
  * a folder on the way, and `null` for any other path, which the walk goes no further into.
  */
-async function idOnTheWay(
+function idOnTheWay(
   inside: string,
   filepath: string,
   entry: WalkerEntry | null | undefined,
-): Promise<string | undefined | null> {
+): Promise<string> | undefined | null {
   if (filepath === inside) {
     return entry?.oid();
   }
@@ -21,7 +21,9 @@ async function idOnTheWay(
 
 /**
  * The id of what the index holds at `inside`, a path from the top, or none when git does not
- * track it. The walk goes down only the folders on the way to the path.
+ * track it. The walk goes down only the folders on the way to the path. isomorphic-git types what a
+ * walk gives as `any`. It is a list of ids here: the walk's default reduce keeps only the defined
+ * values, and only the path itself gives an id.
  */
 async function stagedId(repository: Repository, inside: string): Promise<string | undefined> {
   const [oid]: string[] = await walk({
