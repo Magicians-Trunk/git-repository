@@ -37,7 +37,7 @@ Each part is an export of the package. The [reference](https://magicianstrunk.or
 * `@magicians/git-repository/excludes` - `isExcluded`, whether git leaves a file out of a worktree. `entryExclusions` gives the same check for each entry of a walk, and reads each rules file once.
 * `@magicians/git-repository/worktree-status` - `worktreeStatus`, the status of each file of a worktree against HEAD and the index, as isomorphic-git's `statusMatrix` gives it. It never goes into a folder that git leaves out and that holds no tracked file. It gives no file of another repository inside the worktree, such as a clone, unless this one tracks a file in there. It reads the content of each racily clean file, as git does.
 * `@magicians/git-repository/staged` - `stagedBytes`, the bytes that git's index holds for a file, or none where git does not track it.
-* `@magicians/git-repository/short-id` - `shortIds`, a function that shortens a repository's commit ids as git does.
+* `@magicians/git-repository/short-id` - `shortIds`, which gives an `IdShortener` of a repository. That function shortens the repository's commit ids as git does.
 * `@magicians/git-repository/identity` - `identitiesOf`, the author and the committer of a commit, as git finds them: from git's environment variables, then the config, then `EMAIL`. It throws where git has no name or email to commit with.
 * `@magicians/git-repository/signing` - `signingOf`, what isomorphic-git's `commit()` takes to sign a commit as git does, or none where `commit.gpgsign` is off.
 * `@magicians/git-repository/environment` - `gitEnvironment`, the environment for a git command in another repository: the process's own, without the variables that tie git to one repository, and with messages in English.

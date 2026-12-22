@@ -49,6 +49,12 @@ async function startLength(repository: Repository, config: GitConfig): Promise<n
   return Math.min(WHOLE, Math.max(SHORTEST_ASKED, Number(set)));
 }
 
+/**
+ * Gives the short id of a whole commit id, `oid`, as git shortens it in one repository. The id
+ * grows past the repository's length while another object starts the same.
+ */
+export type IdShortener = (oid: string) => Promise<string>;
+
 /** Whether `short` names one object alone in `repository`. */
 const unique = (repository: Repository, short: string) =>
   expandOid({ ...at(repository), oid: short }).then(
@@ -60,9 +66,9 @@ const unique = (repository: Repository, short: string) =>
  * A shortener of `repository`'s ids, as git shortens them, which works out the length once: each
  * id grows past it while another object starts the same.
  */
-export async function shortIds(repository: Repository, config: GitConfig) {
+export async function shortIds(repository: Repository, config: GitConfig): Promise<IdShortener> {
   const length = await startLength(repository, config);
-  return async (oid: string): Promise<string> => {
+  return async (oid) => {
     let short = oid.slice(0, length);
     while (short.length < WHOLE && !(await unique(repository, short))) {
       short = oid.slice(0, short.length + 1);
