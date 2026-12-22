@@ -94,9 +94,7 @@ async function entriesOf(
   gitdirs: readonly string[],
   depth = 0,
 ): Promise<ConfigEntry[]> {
-  const text: string | undefined = await repository.fs.promises
-    .readFile(file, 'utf8')
-    .catch(() => undefined);
+  const text = await repository.fs.promises.readFile(file, 'utf8').catch(() => undefined);
   if (text === undefined) {
     return [];
   }
@@ -124,6 +122,13 @@ function compared(key: string): string {
   return first === last ? `${section}.${name}` : `${section}${key.slice(first, last)}.${name}`;
 }
 
+/** Whether `value` is on, as git reads a boolean, or none where there is no value. */
+const asBoolean = (value: string | undefined) =>
+  value === undefined ? undefined : !FALSE.has(value.toLowerCase());
+
+/** The path `value` gives, or none where there is no value. */
+const asPath = (value: string | undefined) => (value === undefined ? undefined : fromHome(value));
+
 /** `repository`'s whole config, as git reads it. */
 export async function readConfig(repository: Repository): Promise<GitConfig> {
   const gitdirs = [repository.gitdir, await repository.fs.promises.realpath(repository.gitdir)];
@@ -137,13 +142,7 @@ export async function readConfig(repository: Repository): Promise<GitConfig> {
   const get = (key: string) => values.get(compared(key));
   return {
     get,
-    isOn: (key) => {
-      const value = get(key);
-      return value === undefined ? undefined : !FALSE.has(value.toLowerCase());
-    },
-    path: (key) => {
-      const value = get(key);
-      return value === undefined ? undefined : fromHome(value);
-    },
+    isOn: (key) => asBoolean(get(key)),
+    path: (key) => asPath(get(key)),
   };
 }

@@ -20,10 +20,10 @@ import {
   packRepo,
   write,
 } from '@magicians/test-utils/test-disk';
-import { memoryCalls } from '../test/memory-calls.ts';
+import { disk } from '@magicians/filesystem/disk';
 import { at, isShared, openRepository, worktreeFs, worktreeTop } from './repository.ts';
-import type { FileSystem } from '@magicians/filesystem/file-calls';
-import type { RepositoryFs } from './repository.ts';
+import type { FileCalls, FileSystem } from '@magicians/filesystem/file-calls';
+import type { FsCalls, RepositoryFs } from './repository.ts';
 
 vi.mock(
   'node:fs/promises',
@@ -103,14 +103,16 @@ describe('openRepository', () => {
     await packRepo(repo);
     const packReads: string[] = [];
     const counted = {
-      ...memoryCalls,
-      // isomorphic-git calls it with no path once, to see that it gives a promise.
-      readFile: async (path: string, options?: never) => {
-        if (path.endsWith('.pack')) {
-          packReads.push(path);
-        }
-        return memory.calls.readFile(path, options);
-      },
+      ...disk,
+      readFile: new Proxy(disk.readFile.bind(disk), {
+        apply: (readFile, _, [path, options]) => {
+          // isomorphic-git calls it with no path once, to see that it gives a promise.
+          if (path?.endsWith('.pack')) {
+            packReads.push(path);
+          }
+          return readFile(path, options);
+        },
+      }),
     };
     const repository = (await openRepository(repo, counted))!;
     const { commit: read } = await readCommit({ ...at(repository), oid: two });
@@ -186,7 +188,7 @@ describe('worktreeFs', () => {
     const common = memory.folder();
     memory.mkdir(join(own, 'refs'));
     memory.mkdir(join(common, 'refs'));
-    const linked = worktreeFs(memoryCalls, own, common).promises;
+    const linked = worktreeFs(disk, own, common).promises;
     await linked.symlink!('to', join(own, 'refs', 'link'));
     expect(await linked.readlink!(join(own, 'refs', 'link'))).toBe('to');
     expect(memory.names(join(common, 'refs'))).toEqual(['link']);
@@ -196,7 +198,7 @@ describe('worktreeFs', () => {
     memory.write(join(common, 'refs', 'run'), '');
     await linked.chmod!(join(own, 'refs', 'run'), 0o755);
     expect((await memory.calls.stat(join(common, 'refs', 'run'))).mode).toBe(0o100755);
-    const { readlink: _readlink, symlink: _symlink, chmod: _chmod, ...fewer } = memoryCalls;
+    const fewer = { ...disk, readlink: undefined, symlink: undefined, chmod: undefined };
     expect(Object.keys(worktreeFs(fewer, own, common).promises).toSorted()).toEqual([
       'lstat',
       'mkdir',
@@ -211,8 +213,33 @@ describe('worktreeFs', () => {
   });
 });
 
+describe("worktreeFs's rmdir", () => {
+  it('removes an empty folder at the shared place, and never looks to isomorphic-git like one that removes a whole folder', async () => {
+    const own = memory.folder();
+    const common = memory.folder();
+    memory.mkdir(join(common, 'refs', 'gone'));
+    const linked = worktreeFs(disk, own, common).promises;
+    await linked.rmdir(join(own, 'refs', 'gone'));
+    expect(memory.names(join(common, 'refs'))).toEqual([]);
+    expect(linked.rmdir).toHaveLength(1);
+  });
+});
+
 describe("the file layer's file systems", () => {
   it('are each a file system that a repository goes through', () => {
     expectTypeOf<FileSystem>().toExtend<RepositoryFs>();
+  });
+});
+
+describe('FsCalls', () => {
+  it('types each call as the file layer does, and lets a file system lack the calls on links and modes', () => {
+    expectTypeOf<Required<FsCalls>>().toEqualTypeOf<Pick<FileCalls, keyof FsCalls>>();
+    expectTypeOf<Omit<FileCalls, 'readlink' | 'symlink' | 'chmod'>>().toExtend<FsCalls>();
+  });
+
+  it('takes no call of another shape', () => {
+    expectTypeOf<
+      Omit<FileCalls, 'stat'> & { stat: (path: string) => Promise<string> }
+    >().not.toExtend<FsCalls>();
   });
 });

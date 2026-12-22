@@ -6,8 +6,8 @@
  * top of another repository either, unless this one tracks a file in there. It reads the content
  * of each racily clean file, as git does (see `distrustRacilyClean`).
  */
-import type { Dirent, Stats } from 'node:fs';
 import { isAbsolute, join, relative, sep } from 'node:path';
+import type { FileStats, FolderEntry } from '@magicians/filesystem/file-calls';
 import { listFiles, statusMatrix } from 'isomorphic-git';
 import type { StatusRow } from 'isomorphic-git';
 import { readConfig } from './config.ts';
@@ -45,36 +45,54 @@ function isIn(folder: string, path: string) {
 const inWorktree = (repository: Repository, path: string) =>
   isIn(repository.top, path) && !isIn(repository.gitdir, path);
 
-/**
- * `calls`, with each call that `own` holds in place of theirs. Each other call runs on `calls`
- * itself, so a class that holds them keeps its methods and its private fields. The proxy stands on
- * an object with nothing of its own, since one over frozen calls must give each as it is, unbound.
- */
-const withOwn = (calls: FsCalls, own: Partial<FsCalls>): FsCalls =>
-  new Proxy<FsCalls>(Object.create(calls), {
-    get: (_, name) => {
-      const call: unknown = Reflect.get(own, name) ?? Reflect.get(calls, name);
-      return typeof call === 'function' ? call.bind(calls) : call;
-    },
-  });
+/** Calls that take the place of a file system's own, each with a type of its own. */
+type OwnCalls = Partial<Record<keyof FsCalls, (path: string) => Promise<unknown>>>;
 
 /**
- * `repository`, as isomorphic-git takes it, whose listing of a worktree folder leaves out each
- * entry that git leaves out and that is no tracked file and holds none, and `.git`. It leaves out the
- * top of another repository too, which git lists as one entry, where no tracked file is in it. A
- * listing of anything else, such as the git folder, is the file system's own.
+ * `calls`, with each call that `own` holds in place of theirs, by its own type. Each other call runs
+ * on `calls` itself, so a class that holds them keeps its methods and its private fields.
  */
-async function keptListing(repository: Repository): Promise<Repository> {
+const withOwn = <Own extends OwnCalls>(
+  calls: FsCalls,
+  own: Own,
+): Omit<FsCalls, keyof Own> & Own => ({
+  readFile: calls.readFile.bind(calls),
+  writeFile: calls.writeFile.bind(calls),
+  unlink: calls.unlink.bind(calls),
+  readdir: calls.readdir.bind(calls),
+  mkdir: calls.mkdir.bind(calls),
+  rmdir: calls.rmdir.bind(calls),
+  stat: calls.stat.bind(calls),
+  lstat: calls.lstat.bind(calls),
+  realpath: calls.realpath.bind(calls),
+  readlink: calls.readlink?.bind(calls),
+  symlink: calls.symlink?.bind(calls),
+  chmod: calls.chmod?.bind(calls),
+  ...own,
+});
+
+/**
+ * The names of the folders from `repository`'s top to `path`, or none outside the worktree's own
+ * files.
+ */
+const worktreeNames = (repository: Repository, path: string) =>
+  inWorktree(repository, path)
+    ? relative(repository.top, path).split(sep).filter(Boolean)
+    : undefined;
+
+/**
+ * What isomorphic-git's calls take to find `repository`, with a file system whose listing of a
+ * worktree folder leaves out each entry that git leaves out and that is no tracked file and holds
+ * none, and `.git`. It leaves out the top of another repository too, which git lists as one entry,
+ * where no tracked file is in it. A listing of anything else, such as the git folder, is the file
+ * system's own.
+ */
+async function keptListing(repository: Repository) {
   const excluded = entryExclusions(repository, await readConfig(repository));
   const tracked = new Set(await listFiles({ ...at(repository) }));
   const holdsTracked = new Set([...tracked].flatMap(foldersAbove));
   const calls = repository.fs.promises;
-  /** The names of the folders from the top to `path`, or none outside the worktree's own files. */
-  const worktreeNames = (path: string) =>
-    inWorktree(repository, path)
-      ? relative(repository.top, path).split(sep).filter(Boolean)
-      : undefined;
-  const kept = async (above: string[], entry: Dirent) => {
+  const kept = async (above: string[], entry: FolderEntry) => {
     if (entry.name === GIT_FOLDER) {
       return false;
     }
@@ -91,15 +109,15 @@ async function keptListing(repository: Repository): Promise<Repository> {
   };
   // isomorphic-git lists a folder by its path alone, and takes the names.
   const readdir = async (path: string): Promise<string[]> => {
-    const above = worktreeNames(path);
+    const above = worktreeNames(repository, path);
     if (above === undefined) {
       return calls.readdir(path);
     }
-    const entries: Dirent[] = await calls.readdir(path, { withFileTypes: true });
+    const entries = await calls.readdir(path, { withFileTypes: true });
     const keep = await Promise.all(entries.map((entry) => kept(above, entry)));
     return entries.filter((_, index) => keep[index]).map(({ name }) => name);
   };
-  return { ...repository, fs: { promises: withOwn(calls, { readdir }) } };
+  return { ...at(repository), fs: { promises: withOwn(calls, { readdir }) } };
 }
 
 /** Undefined for a file that is not there, and the error again for any other failure. */
@@ -121,12 +139,12 @@ async function distrustRacilyClean(repository: Repository): Promise<Repository> 
   const calls = repository.fs.promises;
   const indexWritten = await calls
     .lstat(join(repository.gitdir, 'index'))
-    .then(({ mtimeMs }: Stats) => mtimeMs, undefinedIfMissing);
+    .then(({ mtimeMs }) => mtimeMs, undefinedIfMissing);
   if (indexWritten === undefined) {
     return repository;
   }
-  const lstat = async (path: string): Promise<Stats> => {
-    const stats: Stats = await calls.lstat(path);
+  const lstat = async (path: string): Promise<FileStats> => {
+    const stats = await calls.lstat(path);
     const racy = stats.isFile() && stats.mtimeMs >= indexWritten && inWorktree(repository, path);
     return racy ? Object.create(stats, { ctimeMs: { value: 0 } }) : stats;
   };
@@ -146,5 +164,5 @@ export async function worktreeStatus(
   const listing = await keptListing(await distrustRacilyClean(repository));
   // A refresh would write a racily clean file's stat into the index, with the change time that
   // `distrustRacilyClean` gives it, and the next status would match it and trust it.
-  return statusMatrix({ ...at(listing), ...scope, ignored: true, refresh: false });
+  return statusMatrix({ ...listing, ...scope, ignored: true, refresh: false });
 }

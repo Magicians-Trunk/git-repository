@@ -8,7 +8,6 @@ import { memoryFileSystem } from '@magicians/filesystem/memory';
 import { TEST_AUTHOR } from '@magicians/test-utils/memory-repos';
 import { fs, memory, memoryRepo, packRepo, write } from '@magicians/test-utils/test-disk';
 import type { FileCalls } from '@magicians/filesystem/file-calls';
-import { memoryCalls } from '../test/memory-calls.ts';
 import { openRepository } from './repository.ts';
 import type { FsCalls } from './repository.ts';
 import { worktreeStatus } from './worktree-status.ts';
@@ -38,15 +37,17 @@ const TICK = 1_700_000_000_000;
 function coarseClock(indexLater = false): { calls: FsCalls; read: string[] } {
   const read: string[] = [];
   const lstat = async (path: string) => {
-    const stats = await memory.calls.lstat(path);
+    const stats = await disk.lstat(path);
     const tick = indexLater && path.endsWith('/.git/index') ? TICK + 1 : TICK;
     return Object.assign(stats, { mtimeMs: tick, ctimeMs: tick });
   };
-  const readFile = async (path: string, options?: Parameters<typeof memory.calls.readFile>[1]) => {
-    read.push(path);
-    return memory.calls.readFile(path, options);
-  };
-  return { calls: { ...memoryCalls, lstat, readFile }, read };
+  const readFile = new Proxy(disk.readFile.bind(disk), {
+    apply: (readWhole, _, [path, options]) => {
+      read.push(path);
+      return readWhole(path, options);
+    },
+  });
+  return { calls: { ...disk, lstat, readFile }, read };
 }
 
 /** The status rows of the repository at `repo` on `calls`. */
@@ -120,9 +121,9 @@ describe('worktreeStatus', () => {
     const looked: string[] = [];
     const stat = async (path: string) => {
       looked.push(path);
-      return memory.calls.stat(path);
+      return disk.stat(path);
     };
-    expect(await statusOn(repo, { ...memoryCalls, stat })).toEqual([['.gitignore', 1, 1, 1]]);
+    expect(await statusOn(repo, { ...disk, stat })).toEqual([['.gitignore', 1, 1, 1]]);
     expect(looked.filter((path) => path.startsWith(join(repo, 'made')))).toEqual([]);
   });
 
@@ -181,20 +182,20 @@ describe('worktreeStatus', () => {
 
   it('gives each file as statusMatrix does where the repository has no index', async () => {
     const repo = await memoryRepo({ 'code.ts': 'one\n' });
-    await memory.calls.rm(join(repo, '.git', 'index'));
+    await disk.rm(join(repo, '.git', 'index'));
     expect(await status(repo)).toEqual([['code.ts', 1, 1, 0]]);
   });
 
   it('fails as the disk does when it cannot read the index', async () => {
     const repo = await memoryRepo();
     const refused = Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' });
-    const lstat = async (path: string, options?: Parameters<typeof memory.calls.lstat>[1]) => {
+    const lstat = async (path: string) => {
       if (path.endsWith('/.git/index')) {
         throw refused;
       }
-      return memory.calls.lstat(path, options);
+      return disk.lstat(path);
     };
-    await expect(statusOn(repo, { ...memoryCalls, lstat })).rejects.toBe(refused);
+    await expect(statusOn(repo, { ...disk, lstat })).rejects.toBe(refused);
   });
 });
 

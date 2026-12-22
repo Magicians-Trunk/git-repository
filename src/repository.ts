@@ -8,7 +8,7 @@
  */
 import { delimiter, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { disk } from '@magicians/filesystem/disk';
-import type { PromiseFsClient } from 'isomorphic-git';
+import type { FileCalls } from '@magicians/filesystem/file-calls';
 
 /** A repository, open for isomorphic-git. */
 export interface Repository {
@@ -34,12 +34,23 @@ export interface Repository {
 
 /**
  * The calls of `node:fs/promises` that isomorphic-git makes, and `realpath`, with which the search
- * for a repository finds each folder's real place, as git does.
+ * for a repository finds each folder's real place, as git does. Each has the type that
+ * `@magicians/filesystem` gives it, since isomorphic-git types each one as any function. A file
+ * system can lack `readlink`, `symlink` and `chmod`.
  */
-export type FsCalls = PromiseFsClient['promises'] & {
-  /** The real place of `path`, with each link on its way followed. */
-  realpath(path: string): Promise<string>;
-};
+export type FsCalls = Pick<
+  FileCalls,
+  | 'readFile'
+  | 'writeFile'
+  | 'unlink'
+  | 'readdir'
+  | 'mkdir'
+  | 'rmdir'
+  | 'stat'
+  | 'lstat'
+  | 'realpath'
+> &
+  Partial<Pick<FileCalls, 'readlink' | 'symlink' | 'chmod'>>;
 
 /** A file system as isomorphic-git takes it, with `realpath` too. */
 export interface RepositoryFs {
@@ -95,42 +106,57 @@ export function isShared(inside: string): boolean {
 }
 
 /**
+ * Where `path` is for a linked worktree: a shared path in the git folder `gitdir` is the same path
+ * in `common`, and any other path stays.
+ */
+function placed(gitdir: string, common: string, path: string): string {
+  const inside = relative(gitdir, path);
+  const inGitdir = inside !== '' && !inside.startsWith('..') && !inside.startsWith('/');
+  return inGitdir && isShared(inside) ? join(common, inside) : path;
+}
+
+/** A call of a file system that takes a path first. */
+type PathCall = (path: string, ...rest: never[]) => Promise<unknown>;
+
+/**
+ * `call` of `calls`, on the place that `place` gives for its path. It always gives a promise, even
+ * for a path that has no place: isomorphic-git takes a file system whose `readFile()` gives none for
+ * one that calls back.
+ */
+const onPlaced = <Call extends PathCall>(
+  calls: FsCalls,
+  place: (path: string) => string,
+  call: Call,
+): Call =>
+  new Proxy(call, {
+    apply: async (target, _, [path, ...rest]) =>
+      Reflect.apply(target, calls, [place(path), ...rest]),
+  });
+
+/**
  * The file system of `calls`, which takes each shared path in the git folder `gitdir` to the
  * same path in `common`.
  */
 export function worktreeFs(calls: FsCalls, gitdir: string, common: string): RepositoryFs {
-  const place = (path: string) => {
-    const inside = relative(gitdir, path);
-    const inGitdir = inside !== '' && !inside.startsWith('..') && !inside.startsWith('/');
-    return inGitdir && isShared(inside) ? join(common, inside) : path;
-  };
-  /**
-   * `call`, on the placed path of its first argument. It always gives a promise, even for a path
-   * it cannot place: isomorphic-git takes a file system whose `readFile()` gives none for one that
-   * calls back.
-   */
-  const onPlaced =
-    (call: Function) =>
-    async (path: string, ...rest: unknown[]): Promise<unknown> =>
-      Reflect.apply(call, calls, [place(path), ...rest]);
+  const place = (path: string) => placed(gitdir, common, path);
   const { readlink: readLink, symlink: makeLink, chmod: setMode } = calls;
   return {
     promises: {
-      readFile: onPlaced(calls.readFile),
-      writeFile: onPlaced(calls.writeFile),
-      unlink: onPlaced(calls.unlink),
-      readdir: onPlaced(calls.readdir),
-      mkdir: onPlaced(calls.mkdir),
-      rmdir: onPlaced(calls.rmdir),
-      stat: onPlaced(calls.stat),
-      lstat: onPlaced(calls.lstat),
-      realpath: async (path: string) => calls.realpath(place(path)),
-      ...(readLink && { readlink: onPlaced(readLink) }),
-      ...(setMode && { chmod: onPlaced(setMode) }),
+      readFile: onPlaced(calls, place, calls.readFile),
+      writeFile: onPlaced(calls, place, calls.writeFile),
+      unlink: onPlaced(calls, place, calls.unlink),
+      readdir: onPlaced(calls, place, calls.readdir),
+      mkdir: onPlaced(calls, place, calls.mkdir),
+      // isomorphic-git takes an `rmdir` with a second parameter for one that removes a whole folder.
+      rmdir: async (path) => calls.rmdir(place(path)),
+      stat: onPlaced(calls, place, calls.stat),
+      lstat: onPlaced(calls, place, calls.lstat),
+      realpath: onPlaced(calls, place, calls.realpath),
+      ...(readLink && { readlink: onPlaced(calls, place, readLink) }),
+      ...(setMode && { chmod: onPlaced(calls, place, setMode) }),
       // A link names where it leads first, and its own path second.
       ...(makeLink && {
-        symlink: async (to: string, path: string): Promise<unknown> =>
-          Reflect.apply(makeLink, calls, [to, place(path)]),
+        symlink: async (to: string, path: string) => makeLink.call(calls, to, place(path)),
       }),
     },
   };
