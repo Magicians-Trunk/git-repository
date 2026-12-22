@@ -10,7 +10,6 @@ overrides:
   '@intlify/core@>=11.1.10 <11.4.26': 11.4.26
   '@intlify/message-compiler@>=11.1.10 <11.4.26': 11.4.26
   '@intlify/shared@>=11.1.10 <11.4.26': 11.4.26
-  # Through ink.
   es-toolkit@>=1.26.0 <1.53.1: 1.53.1
   hono@<4.13.26: 4.13.26
   ip-address@<=10.7.3: 10.7.4
