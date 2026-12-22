@@ -4,13 +4,11 @@ Opens the git repository that a folder is in, for isomorphic-git, and reads it a
 
 ## Install @magicians/git-repository
 
-The package is not on npm. Install it from its public Git repository, [Magicians-Trunk/git-repository](https://github.com/Magicians-Trunk/git-repository), with isomorphic-git beside it:
+Install the package from npm, with isomorphic-git beside it:
 
 ```
-pnpm add github:Magicians-Trunk/git-repository isomorphic-git
+pnpm add @magicians/git-repository isomorphic-git
 ```
-
-pnpm builds a package from a Git repository only when `allowBuilds` in `pnpm-workspace.yaml` names the package at its commit. pnpm stops, and prints the entry to add. Add the entry. Then run the command again.
 
 ## Concepts
 
