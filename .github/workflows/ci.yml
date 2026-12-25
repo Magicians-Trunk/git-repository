@@ -1,12 +1,12 @@
 name: CI
 
 # A draft pull request gets the quick checks only: the lint stage, the typecheck and the secret
-# scan. The lint stage runs the format check, the lint, the slop check and knip. The full run adds
-# the tests and the build. It starts when the pull request's author, or a maintainer, marks it ready
-# for review. It runs again on each push while the pull request stays ready. It also runs on each
-# push to main, and on each change in main's merge queue. The queue's run checks its own commit:
-# the queue's base commit with the change on top. No label or button starts the full run. Only the
-# draft state decides.
+# scan. The lint stage runs the format check, the lint, the slop check and knip. It also writes the
+# reference of a package that has one. The full run adds the tests and the build. It starts when the
+# pull request's author, or a maintainer, marks it ready for review. It runs again on each push while
+# the pull request stays ready. It also runs on each push to main, and on each change in main's merge
+# queue. The queue's run checks its own commit: the queue's base commit with the change on top. No
+# label or button starts the full run. Only the draft state decides.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
@@ -50,6 +50,10 @@ jobs:
       - name: knip
         if: matrix.stage == 'lint'
         run: vp run knip
+      # Fails on a type that the reference names and leaves out, and on an export with no TSDoc.
+      - name: Reference
+        if: matrix.stage == 'lint'
+        run: vp run docs:reference
 
   secrets:
     name: Secret scan
