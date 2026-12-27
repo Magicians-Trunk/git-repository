@@ -1,10 +1,11 @@
 import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
-import { runProgram } from './program.ts';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { END_GRACE_MS, runProgram } from './program.ts';
 
 /** A program that runs: its streams, and what it read on stdin once it closes. */
 class FakeChild extends EventEmitter {
+  pid: number | undefined = 41;
   stdout = new PassThrough();
   stderr = new PassThrough();
   stdin = new PassThrough();
@@ -36,7 +37,11 @@ describe('runProgram', () => {
     child.stderr.write('[GNUPG:] SIG_CREATED\n');
     child.emit('close', 0);
     expect(await running).toEqual({ ok: true, out: 'signature', err: '[GNUPG:] SIG_CREATED' });
-    expect(spawn).toHaveBeenCalledWith('gpg', ['-bsau', 'key'], { cwd: '/repo', env: { A: 'b' } });
+    expect(spawn).toHaveBeenCalledWith('gpg', ['-bsau', 'key'], {
+      cwd: '/repo',
+      env: { A: 'b' },
+      detached: false,
+    });
     expect(readIn(child)).toBe('payload');
   });
 
@@ -44,7 +49,11 @@ describe('runProgram', () => {
     const running = runProgram('git', ['merge']);
     child.emit('close', 1);
     expect(await running).toEqual({ ok: false, out: '', err: '' });
-    expect(spawn).toHaveBeenCalledWith('git', ['merge'], { cwd: undefined, env: undefined });
+    expect(spawn).toHaveBeenCalledWith('git', ['merge'], {
+      cwd: undefined,
+      env: undefined,
+      detached: false,
+    });
     expect(readIn(child)).toBeUndefined();
   });
 
@@ -53,5 +62,69 @@ describe('runProgram', () => {
     child.stdin.emit('error', new Error('EPIPE'));
     child.emit('error', new Error('spawn no-such-program ENOENT'));
     expect(await running).toEqual({ ok: false, out: '', err: 'spawn no-such-program ENOENT' });
+  });
+});
+
+const system = Object.getOwnPropertyDescriptor(process, 'platform')!;
+
+describe('the stop of a program', () => {
+  const kill = vi.spyOn(process, 'kill');
+  let stop = new AbortController();
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    stop = new AbortController();
+    kill.mockReturnValue(true);
+    Object.defineProperty(process, 'platform', { ...system, value: 'linux' });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    kill.mockReset();
+    Object.defineProperty(process, 'platform', system);
+  });
+
+  const run = () => runProgram('git', ['commit'], { signal: stop.signal });
+
+  it('asks the program and every process that it started to end', async () => {
+    const running = run();
+    expect(spawn.mock.lastCall![2]).toMatchObject({ detached: true });
+    stop.abort();
+    expect(kill.mock.calls).toEqual([[-41, 'SIGTERM']]);
+    child.emit('close', null);
+    expect(await running).toEqual({ ok: false, out: '', err: '' });
+    vi.advanceTimersByTime(END_GRACE_MS);
+    expect(kill).toHaveBeenCalledTimes(1);
+  });
+
+  it('ends outright what takes no notice, and lets go of its output', async () => {
+    void run();
+    stop.abort();
+    kill.mockImplementation(() => {
+      throw new Error('ESRCH');
+    });
+    vi.advanceTimersByTime(END_GRACE_MS);
+    expect(kill).toHaveBeenLastCalledWith(-41, 'SIGKILL');
+    expect([child.stdout.destroyed, child.stderr.destroyed]).toEqual([true, true]);
+  });
+
+  it('ends the whole tree on Windows', () => {
+    Object.defineProperty(process, 'platform', { ...system, value: 'win32' });
+    void run();
+    expect(spawn.mock.lastCall![2]).toMatchObject({ detached: false });
+    stop.abort();
+    expect(spawn.mock.lastCall!.slice(1)).toEqual([['/pid', '41', '/T', '/F']]);
+    child.emit('error', new Error('ENOENT'));
+    expect(kill).not.toHaveBeenCalled();
+  });
+
+  it('starts nothing after a stop, and ends no program that never started', async () => {
+    child.pid = undefined;
+    void run();
+    stop.abort();
+    expect(kill).not.toHaveBeenCalled();
+    spawn.mockClear();
+    expect(await run()).toEqual({ ok: false, out: '', err: '' });
+    expect(spawn).not.toHaveBeenCalled();
   });
 });

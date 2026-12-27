@@ -10,6 +10,7 @@ import { delimiter, dirname, isAbsolute, join, relative, resolve, sep } from 'no
 import { disk } from '@magicians/filesystem/disk';
 import type { FileCalls } from '@magicians/filesystem/file-calls';
 import type { PromiseFsClient } from 'isomorphic-git';
+import { hostEnvironment } from './host.ts';
 
 /** A repository, open for isomorphic-git. */
 export interface Repository {
@@ -179,7 +180,7 @@ const realPlace = (calls: FsCalls, path: string): Promise<string | undefined> =>
  * that `GIT_CEILING_DIRECTORIES` lists by its whole path and that is there, at its real place.
  */
 async function ceilings(calls: FsCalls): Promise<string[]> {
-  const listed = (process.env.GIT_CEILING_DIRECTORIES ?? '').split(delimiter);
+  const listed = (hostEnvironment().GIT_CEILING_DIRECTORIES ?? '').split(delimiter);
   const found = await Promise.all(
     listed.filter((folder) => isAbsolute(folder)).map((folder) => realPlace(calls, folder)),
   );

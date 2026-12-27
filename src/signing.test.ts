@@ -7,6 +7,8 @@ import type { ProgramRun } from './program.ts';
 import { signingOf } from './signing.ts';
 
 vi.mock('./program.ts', () => ({ runProgram: vi.fn<typeof runProgram>() }));
+// The folders of the computer's own tools are no part of a test.
+vi.mock('./tool-path.ts', () => ({ toolEnvironment: async () => ({ PATH: '/tools' }) }));
 
 // The file layer's disk is in memory, with the system's temporary folder on it and nothing else, so
 // no test touches the real disk.
@@ -40,6 +42,7 @@ function nextRun(run: ProgramRun) {
   vi.mocked(runProgram).mockResolvedValueOnce(run);
   return () => {
     const [program, args, options] = vi.mocked(runProgram).mock.calls.at(-1)!;
+    expect(options?.env).toEqual({ PATH: '/tools' });
     return { program, args, input: options?.input };
   };
 }

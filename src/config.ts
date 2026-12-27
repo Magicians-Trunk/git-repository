@@ -5,11 +5,11 @@
  * every read of a setting goes through this one. Writes go to the repository's own file alone,
  * through isomorphic-git.
  */
-import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import picomatch from 'picomatch';
 import { parseConfig } from './config-text.ts';
 import type { ConfigEntry } from './config-text.ts';
+import { homeFolder, hostEnvironment } from './host.ts';
 import type { Repository } from './repository.ts';
 
 /** A repository's config, read once. */
@@ -29,10 +29,12 @@ const MOST_INCLUDES = 10;
 const FALSE = new Set(['false', 'no', 'off', '0', '']);
 
 /** `path` with `~/` at its start taken to the person's home folder. */
-const fromHome = (path: string) => (path.startsWith('~/') ? join(homedir(), path.slice(2)) : path);
+const fromHome = (path: string) =>
+  path.startsWith('~/') ? join(homeFolder(), path.slice(2)) : path;
 
 /** The XDG config folder, as git finds it: `XDG_CONFIG_HOME` where it is not empty. */
-export const xdgConfigHome = () => process.env.XDG_CONFIG_HOME || join(homedir(), '.config');
+export const xdgConfigHome = () =>
+  hostEnvironment().XDG_CONFIG_HOME || join(homeFolder(), '.config');
 
 /**
  * The files git reads before the repository's own, in their order: the system's, then the
@@ -40,12 +42,12 @@ export const xdgConfigHome = () => process.env.XDG_CONFIG_HOME || join(homedir()
  * `GIT_CONFIG_NOSYSTEM` and `GIT_CONFIG_GLOBAL` change them, as they do for git.
  */
 function outerFiles(): string[] {
-  const { GIT_CONFIG_SYSTEM, GIT_CONFIG_NOSYSTEM, GIT_CONFIG_GLOBAL } = process.env;
+  const { GIT_CONFIG_SYSTEM, GIT_CONFIG_NOSYSTEM, GIT_CONFIG_GLOBAL } = hostEnvironment();
   const system = GIT_CONFIG_SYSTEM ?? '/etc/gitconfig';
   const off = GIT_CONFIG_NOSYSTEM !== undefined && !FALSE.has(GIT_CONFIG_NOSYSTEM.toLowerCase());
   const global =
     GIT_CONFIG_GLOBAL === undefined
-      ? [join(xdgConfigHome(), 'git', 'config'), join(homedir(), '.gitconfig')]
+      ? [join(xdgConfigHome(), 'git', 'config'), join(homeFolder(), '.gitconfig')]
       : [GIT_CONFIG_GLOBAL];
   return [...(off ? [] : [system]), ...global];
 }

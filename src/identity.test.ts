@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import type { GitConfig } from './config.ts';
-import { identitiesOf } from './identity.ts';
+import { identitiesOf, NoIdentityError } from './identity.ts';
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -62,5 +62,6 @@ describe('identitiesOf', () => {
     expect(() => identitiesOf(configOf({ 'user.name': 'User' }))).toThrow(said);
     vi.stubEnv('GIT_AUTHOR_NAME', '');
     expect(() => identitiesOf(configOf(user))).toThrow(said);
+    expect(() => identitiesOf(configOf(user))).toThrow(NoIdentityError);
   });
 });

@@ -11,6 +11,7 @@ import type { SignCallback } from 'isomorphic-git';
 import type { GitConfig } from './config.ts';
 import type { Identity } from './identity.ts';
 import { runProgram } from './program.ts';
+import { toolEnvironment } from './tool-path.ts';
 
 /** What `commit()` takes to sign a commit. */
 export interface CommitSigning {
@@ -49,7 +50,10 @@ function failed(program: string, said: string): never {
 
 /** Signs `payload` with gpg or gpgsm, as git runs them, with the key `key`. */
 async function gpgSign(program: string, payload: string, key: string): Promise<string> {
-  const ran = await runProgram(program, ['--status-fd=2', '-bsau', key], { input: payload });
+  const ran = await runProgram(program, ['--status-fd=2', '-bsau', key], {
+    input: payload,
+    env: await toolEnvironment(),
+  });
   if (!ran.ok || !ran.err.includes(SIG_CREATED)) {
     failed(program, ran.err);
   }
@@ -65,7 +69,10 @@ async function gpgSign(program: string, payload: string, key: string): Promise<s
 async function sshSign(program: string, payload: string, key: string): Promise<string> {
   const args = ['-Y', 'sign', '-n', 'git', '-f'];
   if (!SSH_KEY_TEXT.test(key)) {
-    const ran = await runProgram(program, [...args, key], { input: payload });
+    const ran = await runProgram(program, [...args, key], {
+      input: payload,
+      env: await toolEnvironment(),
+    });
     return ran.ok ? `${ran.out}\n` : failed(program, ran.err);
   }
   const folder = join(tmpdir(), `git-signing-key-${randomUUID()}`);
@@ -73,7 +80,10 @@ async function sshSign(program: string, payload: string, key: string): Promise<s
   try {
     const file = join(folder, 'key.pub');
     await disk.writeFile(file, key.replace(/^key::/, ''), { mode: KEY_FILE_MODE });
-    const ran = await runProgram(program, [...args, file, '-U'], { input: payload });
+    const ran = await runProgram(program, [...args, file, '-U'], {
+      input: payload,
+      env: await toolEnvironment(),
+    });
     return ran.ok ? `${ran.out}\n` : failed(program, ran.err);
   } finally {
     await disk.rm(folder, { recursive: true, force: true });

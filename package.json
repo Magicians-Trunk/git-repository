@@ -50,10 +50,17 @@
       "types": "./dist/signing.d.ts",
       "default": "./dist/signing.js"
     },
+    "./tool-path": {
+      "types": "./dist/tool-path.d.ts",
+      "default": "./dist/tool-path.js"
+    },
     "./worktree-status": {
       "types": "./dist/worktree-status.d.ts",
       "default": "./dist/worktree-status.js"
     }
+  },
+  "browser": {
+    "./dist/host.js": "./dist/host-browser.js"
   },
   "files": [
     "dist",
@@ -61,6 +68,9 @@
     "NOTICE"
   ],
   "publishConfig": {
+    "browser": {
+      "./dist/host.js": "./dist/host-browser.js"
+    },
     "exports": {
       ".": {
         "types": "./dist/repository.d.ts",
@@ -101,6 +111,10 @@
       "./signing": {
         "types": "./dist/signing.d.ts",
         "default": "./dist/signing.js"
+      },
+      "./tool-path": {
+        "types": "./dist/tool-path.d.ts",
+        "default": "./dist/tool-path.js"
       },
       "./worktree-status": {
         "types": "./dist/worktree-status.d.ts",

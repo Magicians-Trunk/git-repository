@@ -36,10 +36,11 @@ Each part is an export of the package. The [reference](https://magicianstrunk.or
 * `@magicians/git-repository/worktree-status` - `worktreeStatus`, the status of each file of a worktree against HEAD and the index, as isomorphic-git's `statusMatrix` gives it. It never goes into a folder that git leaves out and that holds no tracked file. It gives no file of another repository inside the worktree, such as a clone, unless this one tracks a file in there. It reads the content of each racily clean file, as git does.
 * `@magicians/git-repository/staged` - `stagedBytes`, the bytes that git's index holds for a file, or none where git does not track it.
 * `@magicians/git-repository/short-id` - `shortIds`, which gives an `IdShortener` of a repository. That function shortens the repository's commit ids as git does.
-* `@magicians/git-repository/identity` - `identitiesOf`, the author and the committer of a commit, as git finds them: from git's environment variables, then the config, then `EMAIL`. It throws where git has no name or email to commit with.
+* `@magicians/git-repository/identity` - `identitiesOf`, the author and the committer of a commit, as git finds them: from git's environment variables, then the config, then `EMAIL`. It throws a `NoIdentityError` where git has no name or email to commit with.
 * `@magicians/git-repository/signing` - `signingOf`, what isomorphic-git's `commit()` takes to sign a commit as git does, or none where `commit.gpgsign` is off.
 * `@magicians/git-repository/environment` - `gitEnvironment`, the environment for a git command in another repository: the process's own, without the variables that tie git to one repository, and with messages in English.
-* `@magicians/git-repository/program` - `runProgram`, the one way the package runs a program, such as a signer. It gives what the program wrote, once it ends. Tests fake this export.
+* `@magicians/git-repository/program` - `runProgram`, the one way the package runs a program, such as a signer. It gives what the program wrote, once it ends. Its `signal` stops the program and every process that the program started. Tests fake this export.
+* `@magicians/git-repository/tool-path` - `toolEnvironment`, an environment whose `PATH` finds the tools of git's hooks, filters and signer. On a Mac it adds the folders of `/etc/paths`, `/etc/paths.d` and Homebrew that exist. It reads no shell profile.
 
 ## Read a repository
 

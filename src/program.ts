@@ -3,6 +3,7 @@
  * will do, and the signer that signs a commit. Tests fake this module, and the live checks run it.
  */
 import { spawn } from 'node:child_process';
+import type { ChildProcessWithoutNullStreams } from 'node:child_process';
 
 /** What one program gave back. */
 export interface ProgramRun {
@@ -22,16 +23,76 @@ export interface ProgramOptions {
   env?: NodeJS.ProcessEnv;
   /** What it reads on stdin. */
   input?: string;
+  /** Ends the program, and every process that it started, once it aborts. */
+  signal?: AbortSignal | undefined;
 }
 
-/** Runs `program` with `args`, and gives what it wrote, once it ends. */
+/** How long a program has to end once a stop asks it to, before the run ends it outright. */
+export const END_GRACE_MS = 3000;
+
+/** Windows' own tool that ends a process and every process it started. */
+const TASKKILL = 'C:\\Windows\\System32\\taskkill.exe';
+
+/**
+ * Sends a signal to a program and every process that it started: its process group, which it leads.
+ * Windows has no process groups, so there `taskkill` ends the whole tree at once.
+ */
+function signalTree(pid: number, signal: NodeJS.Signals) {
+  if (process.platform === 'win32') {
+    spawn(TASKKILL, ['/pid', String(pid), '/T', '/F']).on('error', () => undefined);
+    return;
+  }
+  try {
+    process.kill(-pid, signal);
+  } catch {
+    // Each process of the group has ended.
+  }
+}
+
+/**
+ * Ends a program that runs once `signal` aborts: it asks, and after a grace it ends outright what is
+ * left, such as a hook that takes no notice. Then nothing it left holds the output open.
+ */
+function endOnStop(child: ChildProcessWithoutNullStreams, signal: AbortSignal) {
+  let ending: ReturnType<typeof setTimeout> | undefined;
+  const end = () => {
+    const { pid } = child;
+    // A program that never started has no process to end, and its 'error' settles the run.
+    if (pid === undefined) {
+      return;
+    }
+    signalTree(pid, 'SIGTERM');
+    ending = setTimeout(() => {
+      signalTree(pid, 'SIGKILL');
+      child.stdout.destroy();
+      child.stderr.destroy();
+    }, END_GRACE_MS);
+  };
+  signal.addEventListener('abort', end, { once: true });
+  child.on('close', () => {
+    clearTimeout(ending);
+    signal.removeEventListener('abort', end);
+  });
+}
+
+/**
+ * Runs `program` with `args`, and gives what it wrote, once it ends. One that a stop ended is not
+ * `ok`. With a `signal`, it leads a process group of its own, which the stop ends whole.
+ */
 export function runProgram(
   program: string,
   args: readonly string[],
-  { cwd, env, input = '' }: ProgramOptions = {},
+  { cwd, env, input = '', signal }: ProgramOptions = {},
 ): Promise<ProgramRun> {
+  if (signal?.aborted === true) {
+    return Promise.resolve({ ok: false, out: '', err: '' });
+  }
   return new Promise((done) => {
-    const child = spawn(program, args, { cwd, env });
+    const detached = signal !== undefined && process.platform !== 'win32';
+    const child = spawn(program, args, { cwd, env, detached });
+    if (signal !== undefined) {
+      endOnStop(child, signal);
+    }
     const out: Buffer[] = [];
     const err: Buffer[] = [];
     child.stdout.on('data', (chunk: Buffer) => out.push(chunk));
