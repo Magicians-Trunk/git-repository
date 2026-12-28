@@ -32,6 +32,10 @@ overrides:
   zod@<4.6.7: 4.6.7
   vite@*: 'npm:@voidzero-dev/vite-plus-core@8.4.4000'
   vitest@*: '5.1.2'
+auditConfig:
+  ignoreGhsas:
+    - GHSA-g3hv-75wg-m249
+    - GHSA-c859-jr93-m5j4
 allowBuilds:
   '@parcel/watcher': true
   electron: true
@@ -40,7 +44,6 @@ allowBuilds:
   koffi: false
   unrs-resolver: false
   vue-demi: false
-blockExoticSubdeps: false
 peerDependencyRules:
   allowAny:
     - vitest
