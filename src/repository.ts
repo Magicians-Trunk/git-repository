@@ -9,6 +9,7 @@
 import { delimiter, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { disk } from '@magicians/filesystem/disk';
 import type { FileCalls } from '@magicians/filesystem/file-calls';
+import type { PromiseFsClient } from 'isomorphic-git';
 
 /** A repository, open for isomorphic-git. */
 export interface Repository {
@@ -54,7 +55,7 @@ export type FsCalls = Pick<
 >;
 
 /** A file system as isomorphic-git takes it, with `realpath` too. */
-export interface RepositoryFs {
+export interface RepositoryFs extends PromiseFsClient {
   /** The calls, as `node:fs` gives them on its `promises`. */
   promises: FsCalls;
 }
