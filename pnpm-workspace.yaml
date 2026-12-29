@@ -56,3 +56,4 @@ minimumReleaseAgeExclude:
   - '@modelcontextprotocol/core@2.3.0'
   - '@modelcontextprotocol/server@2.3.0'
   - electron@45.2.1
+  - scriv-tools
