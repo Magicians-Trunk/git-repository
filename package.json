@@ -124,7 +124,7 @@
   },
   "devDependencies": {
     "@magicians/config": "0.2.0",
-    "@magicians/test-utils": "0.1.0",
+    "@magicians/test-utils": "0.2.0",
     "@types/node": "24.19.1",
     "@types/picomatch": "4.0.3",
     "@vitest/coverage-v8": "5.1.2",

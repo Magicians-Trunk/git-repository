@@ -60,8 +60,8 @@ importers:
         specifier: 0.2.0
         version: 0.2.0(e014b14a0ed90decf9737dea97160973)
       '@magicians/test-utils':
-        specifier: 0.1.0
-        version: 0.1.0(tslib@2.8.1)
+        specifier: 0.2.0
+        version: 0.2.0(tslib@2.8.1)
       '@types/node':
         specifier: 24.19.1
         version: 24.19.1
@@ -741,8 +741,8 @@ packages:
   '@keyv/serialize@1.1.1':
     resolution: {integrity: sha512-dXn3FZhPv0US+7dtJsIi2R+c7qWYiReoEh5zUntWCf4oSpMNib8FDhSoed6m3QyZdx5hK7iLFkYk3rNxwt8vTA==}
 
-  '@magicians/command-line@0.1.0':
-    resolution: {integrity: sha512-Ceml+4TLxAHDu+Tlq5odfDhehw1BooHREG3Z90nD7GeF6gvnU23puRTK4kbxyqHWRmJXg8JPdN9UovuaATY1pQ==}
+  '@magicians/command-line@0.2.0':
+    resolution: {integrity: sha512-Bsr1NhOtNI6hR/jqTvwvkYOt2mROxJnT/hq1R+GUqPSJ4BQqmp37JcZ/M7L5TDf+him2FC/eyFvDST10POc9ZA==}
     peerDependencies:
       citty: ^0.2.2
       zod: ^4.6.7
@@ -760,14 +760,11 @@ packages:
       '@vue/test-utils':
         optional: true
 
-  '@magicians/filesystem@0.2.0':
-    resolution: {integrity: sha512-9qB0VjbJSVWBifSJKY6WBhuJLIGM6/t+yUU8vmQ0VzygfgWSnK0N6kxUOV+3VKUZHyTyeo3dNwEtRUshyNNppA==}
-
   '@magicians/filesystem@0.3.0':
     resolution: {integrity: sha512-6arxlhAzGN01J7ou9IMQTO/BNB9MbxcNAcSeF8ehHecnRp4kYRBGb13mVxy3ib3v3SsCqtp/CiHILNPtoXrk5A==}
 
-  '@magicians/test-utils@0.1.0':
-    resolution: {integrity: sha512-glcRQRkyipOvDoCnbxK6eD3oqMUgb0a3G05u5mCF/giHzRpJWgYIEAcTfTJJPSAxrMtr3Y57cI7OW/1aC7VaNw==}
+  '@magicians/test-utils@0.2.0':
+    resolution: {integrity: sha512-T2w3lDlD4e/DnJEUPxjLv/L4whzTU/ypRCiNd7wQIedqkpdeOUcFZRX7CyfLwkzsZHQ3FRdfukHscHWF0qWo5w==}
     hasBin: true
 
   '@mapbox/node-pre-gyp@2.0.3':
@@ -6231,7 +6228,7 @@ snapshots:
   '@keyv/serialize@1.1.1':
     optional: true
 
-  '@magicians/command-line@0.1.0(citty@0.2.2)(zod@4.6.7)':
+  '@magicians/command-line@0.2.0(citty@0.2.2)(zod@4.6.7)':
     dependencies:
       citty: 0.2.2
       zod: 4.6.7
@@ -6248,16 +6245,6 @@ snapshots:
     transitivePeerDependencies:
       - typescript
 
-  '@magicians/filesystem@0.2.0(tslib@2.8.1)':
-    dependencies:
-      '@jsonjoy.com/fs-core': 4.80.1(tslib@2.8.1)
-      '@jsonjoy.com/fs-fsa-to-node': 4.80.1(tslib@2.8.1)
-      '@jsonjoy.com/fs-node': 4.80.1(tslib@2.8.1)
-      memfs: 4.80.1
-      pathe: 2.0.3
-    transitivePeerDependencies:
-      - tslib
-
   '@magicians/filesystem@0.3.0(tslib@2.8.1)':
     dependencies:
       '@jsonjoy.com/fs-core': 4.80.1(tslib@2.8.1)
@@ -6268,10 +6255,10 @@ snapshots:
     transitivePeerDependencies:
       - tslib
 
-  '@magicians/test-utils@0.1.0(tslib@2.8.1)':
+  '@magicians/test-utils@0.2.0(tslib@2.8.1)':
     dependencies:
-      '@magicians/command-line': 0.1.0(citty@0.2.2)(zod@4.6.7)
-      '@magicians/filesystem': 0.2.0(tslib@2.8.1)
+      '@magicians/command-line': 0.2.0(citty@0.2.2)(zod@4.6.7)
+      '@magicians/filesystem': 0.3.0(tslib@2.8.1)
       citty: 0.2.2
       ignore: 7.0.17
       isomorphic-git: 1.44.19
