@@ -16,6 +16,8 @@ const spawn = vi.hoisted(() =>
   vi.fn<(program: string, args: readonly string[], options: object) => FakeChild>(),
 );
 vi.mock('node:child_process', () => ({ spawn }));
+const stat = vi.hoisted(() => vi.fn<(path: string) => Promise<{ isFile: () => boolean }>>());
+vi.mock('@magicians/filesystem/disk', () => ({ disk: { stat } }));
 spawn.mockImplementation(() => child);
 
 afterEach(() => {
@@ -84,7 +86,7 @@ describe('the stop of a program', () => {
     Object.defineProperty(process, 'platform', system);
   });
 
-  const run = () => runProgram('git', ['commit'], { signal: stop.signal });
+  const run = (program = 'git') => runProgram(program, ['commit'], { signal: stop.signal });
 
   it('asks the program and every process that it started to end', async () => {
     const running = run();
@@ -110,7 +112,7 @@ describe('the stop of a program', () => {
 
   it('ends the whole tree on Windows', () => {
     Object.defineProperty(process, 'platform', { ...system, value: 'win32' });
-    void run();
+    void run('C:\\Git\\git.exe');
     expect(spawn.mock.lastCall![2]).toMatchObject({ detached: false });
     stop.abort();
     expect(spawn.mock.lastCall!.slice(1)).toEqual([['/pid', '41', '/T', '/F']]);
@@ -125,6 +127,55 @@ describe('the stop of a program', () => {
     expect(kill).not.toHaveBeenCalled();
     spawn.mockClear();
     expect(await run()).toEqual({ ok: false, out: '', err: '' });
+    expect(spawn).not.toHaveBeenCalled();
+  });
+});
+
+describe('a program on Windows', () => {
+  const git = 'C:\\Git\\git.exe';
+
+  beforeEach(() => {
+    Object.defineProperty(process, 'platform', { ...system, value: 'win32' });
+    stat.mockImplementation(async (path) => {
+      if (path !== git) {
+        throw new Error('ENOENT');
+      }
+      return { isFile: () => true };
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    stat.mockReset();
+    Object.defineProperty(process, 'platform', system);
+  });
+
+  it('starts by its full path from PATH, never by its name', async () => {
+    spawn.mockImplementationOnce(() => {
+      queueMicrotask(() => child.emit('close', 0));
+      return child;
+    });
+    expect(
+      await runProgram('git', ['status'], { cwd: 'C:\\repo', env: { Path: 'C:\\Git' } }),
+    ).toEqual({ ok: true, out: '', err: '' });
+    expect(spawn.mock.calls.map(([program]) => program)).toEqual([git]);
+  });
+
+  it('starts nothing where no folder of the PATH of this process has it', async () => {
+    vi.stubEnv('PATH', 'C:\\Empty');
+    expect(await runProgram('git', [])).toEqual({
+      ok: false,
+      out: '',
+      err: 'git is in no folder of PATH.',
+    });
+    expect(spawn).not.toHaveBeenCalled();
+  });
+
+  it('starts nothing where a stop comes in the search', async () => {
+    const stop = new AbortController();
+    const running = runProgram('git', [], { env: { PATH: 'C:\\Git' }, signal: stop.signal });
+    stop.abort();
+    expect(await running).toEqual({ ok: false, out: '', err: '' });
     expect(spawn).not.toHaveBeenCalled();
   });
 });

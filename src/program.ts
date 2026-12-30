@@ -4,6 +4,8 @@
  */
 import { spawn } from 'node:child_process';
 import type { ChildProcessWithoutNullStreams } from 'node:child_process';
+import { win32 } from 'node:path';
+import { programOnPath } from './program-path.ts';
 
 /** What one program gave back. */
 export interface ProgramRun {
@@ -75,18 +77,42 @@ function endOnStop(child: ChildProcessWithoutNullStreams, signal: AbortSignal) {
   });
 }
 
+/** What a program that a stop kept from its start gives. */
+const NOT_RUN: ProgramRun = { ok: false, out: '', err: '' };
+
 /**
  * Runs `program` with `args`, and gives what it wrote, once it ends. One that a stop ended is not
- * `ok`. With a `signal`, it leads a process group of its own, which the stop ends whole.
+ * `ok`. With a `signal`, it leads a process group of its own, which the stop ends whole. On Windows, a
+ * program with no folder in its name comes from the folders of `PATH`, and never from the current folder.
  */
-export function runProgram(
+export async function runProgram(
   program: string,
   args: readonly string[],
-  { cwd, env, input = '', signal }: ProgramOptions = {},
+  options: ProgramOptions = {},
 ): Promise<ProgramRun> {
-  if (signal?.aborted === true) {
-    return Promise.resolve({ ok: false, out: '', err: '' });
+  const { env = process.env, signal } = options;
+  const isStopped = () => signal?.aborted === true;
+  if (isStopped()) {
+    return NOT_RUN;
   }
+  if (process.platform !== 'win32' || win32.basename(program) !== program) {
+    return await started(program, args, options);
+  }
+  const found = await programOnPath(program, env);
+  if (isStopped()) {
+    return NOT_RUN;
+  }
+  return found === undefined
+    ? { ok: false, out: '', err: `${program} is in no folder of PATH.` }
+    : await started(found, args, options);
+}
+
+/** Starts a program, and gives what it wrote, once it ends. */
+function started(
+  program: string,
+  args: readonly string[],
+  { cwd, env, input = '', signal }: ProgramOptions,
+): Promise<ProgramRun> {
   return new Promise((done) => {
     const detached = signal !== undefined && process.platform !== 'win32';
     const child = spawn(program, args, { cwd, env, detached });

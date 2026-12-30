@@ -13,7 +13,7 @@ overrides:
   '@intlify/shared@>=11.1.10 <11.4.26': 11.4.26
   hono@<4.13.26: 4.13.26
   ip-address@<=10.7.3: 10.7.4
-  minimatch@<11.0.10: ^11.0.10
+  minimatch@<11.0.25: ^11.0.25
   typedoc>minimatch: 10.2.6
   node-forge@<1.5.0: 1.5.0
   hast-util-from-html@<2.1.0: 2.1.0
@@ -30,7 +30,7 @@ overrides:
   undici@>=8.0.0 <8.12.2: 8.12.2
   ws@>=8.0.0 <8.23.0: 8.23.0
   zod@<4.6.7: 4.6.7
-  vite@*: 'npm:@voidzero-dev/vite-plus-core@8.4.4000'
+  vite@*: 'npm:@voidzero-dev/vite-plus-core@8.4.5000'
   vitest@*: '5.1.2'
 auditConfig:
   ignoreGhsas:
