@@ -117,7 +117,7 @@
     "live:check": "vp test run --config vitest.live.config.ts"
   },
   "dependencies": {
-    "@magicians/filesystem": "^0.2.0",
+    "@magicians/filesystem": "^0.3.0",
     "ignore": "^7.0.14",
     "isomorphic-git": "^1.44.19",
     "picomatch": "^4.0.7"
