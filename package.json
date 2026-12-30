@@ -137,7 +137,7 @@
     "picomatch": "^4.0.7"
   },
   "devDependencies": {
-    "@magicians/config": "0.2.0",
+    "@magicians/config": "0.3.0",
     "@magicians/test-utils": "0.2.0",
     "@types/node": "24.19.1",
     "@types/picomatch": "4.0.3",
